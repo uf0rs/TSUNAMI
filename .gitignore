@@ -1,0 +1,21 @@
+# бил드-артефакты
+dist/
+*.exe
+*.dll
+*.test
+*.out
+
+# отчёты и локальные данные
+reports/
+agreement.ok
+*.log
+
+# IDE / ОС
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+test-*.txt
+test-input-*.txt
+test-out-*.txt
+empty.txt
