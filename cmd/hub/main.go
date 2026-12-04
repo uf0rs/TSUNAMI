@@ -46,6 +46,7 @@ func main() {
 	autoInstallCommand() // чтобы запускалось командой uf0rs.stres у всех
 
 	h := NewHub(*port)
+	defer h.CloseLog()
 	ln, err := net.Listen("tcp", ":"+strconv.Itoa(*port))
 	if err != nil {
 		fmt.Println(c(CRed, "  ✗ "+T("Не удалось открыть порт ", "Cannot open port ")+strconv.Itoa(*port)))
@@ -132,7 +133,7 @@ func ensureLangChoice() {
 	fmt.Println("  [1] Русский")
 	fmt.Println("  [2] English")
 	fmt.Println(c(CGray, "  "+T("Enter — оставить определённый: ", "Enter — keep detected: ")+
-		strings.ToUpper(i18n.Cur)))
+		strings.ToUpper(i18n.Cur())))
 	fmt.Println(c(CGray, "  ("+T("переключить потом можно в [8] Настройки",
 		"you can switch later in [8] Settings")+")"))
 	ans := strings.ToLower(readLine(" > "))
@@ -142,7 +143,7 @@ func ensureLangChoice() {
 	case "1", "ru", "r", "рус":
 		i18n.Save("ru")
 	default: // Enter и всё прочее — принять определённый язык
-		i18n.Save(i18n.Cur)
+		i18n.Save(i18n.Cur())
 	}
 	fmt.Println()
 }

@@ -25,7 +25,7 @@ func (h *Hub) menuSettings() {
 			whot("3", "  [3] "+T("Открыть папку отчётов", "Open reports folder"))
 			whot("4", "  [4] "+T("Показать последний отчёт", "Show last report"))
 			whot("5", fmt.Sprintf("  [5] "+T("Язык: %s (переключить)", "Language: %s (switch)"),
-				strings.ToUpper(i18n.Cur)))
+				strings.ToUpper(i18n.Cur())))
 			whot("0", "  [0] "+T("Назад", "Back"))
 			wprintln("")
 		})
@@ -137,7 +137,7 @@ func (h *Hub) menuInstallCommand() {
 func installCommand() error {
 	bin := filepath.Join(os.Getenv("LOCALAPPDATA"), "uf0rs", "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
-		return fmt.Errorf("не удалось создать %s: %w", bin, err)
+		return fmt.Errorf(T("не удалось создать %s: %v", "cannot create %s: %v"), bin, err)
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -155,16 +155,18 @@ func installCommand() error {
 	if !same {
 		data, err := os.ReadFile(exe)
 		if err != nil {
-			return fmt.Errorf("не удалось прочитать %s: %w", exe, err)
+			return fmt.Errorf(T("не удалось прочитать %s: %v", "cannot read %s: %v"), exe, err)
 		}
 		if err := os.WriteFile(dst, data, 0o755); err != nil {
-			return fmt.Errorf("не удалось записать %s (файл занят?): %w", dst, err)
+			return fmt.Errorf(T("не удалось записать %s (файл занят?): %v",
+				"cannot write %s (file busy?): %v"), dst, err)
 		}
 	}
 
 	// пользовательский PATH — без админа, только для текущего пользователя
+	// ($p может быть $null на свежем профиле — сначала нормализуем)
 	ps := fmt.Sprintf(
-		"$p=[Environment]::GetEnvironmentVariable('Path','User'); if($p -notlike '*%s*'){[Environment]::SetEnvironmentVariable('Path',($p.TrimEnd(';')+';%s'),'User')}",
+		"$p=[Environment]::GetEnvironmentVariable('Path','User'); if($null -eq $p){$p=''}; if($p -notlike '*%s*'){[Environment]::SetEnvironmentVariable('Path',($p.TrimEnd(';')+';%s').TrimStart(';'),'User')}",
 		bin, bin)
 	out, err := exec.Command("powershell.exe", "-NoProfile", "-Command", ps).CombinedOutput()
 	if err != nil {
@@ -184,10 +186,10 @@ func copyToClipboard(s string) bool {
 func openFolder(dir string) {
 	os.MkdirAll(dir, 0o755)
 	if err := exec.Command("explorer.exe", dir).Start(); err != nil {
-		fmt.Println(c(CRed, "  Не открылось: "+err.Error()))
-		pauseEnter("  Enter — вернуться... ")
+		fmt.Println(c(CRed, "  "+T("Не открылось: ", "Cannot open: ")+err.Error()))
+		pauseEnter("  " + T("Enter — вернуться... ", "Enter — back... "))
 		return
 	}
-	fmt.Println(c(CGreen, "  ✓ Открыто: "+dir))
-	pauseEnter("  Enter — вернуться... ")
+	fmt.Println(c(CGreen, "  ✓ "+T("Открыто: ", "Opened: ")+dir))
+	pauseEnter("  " + T("Enter — вернуться... ", "Enter — back... "))
 }

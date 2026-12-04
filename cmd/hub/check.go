@@ -35,7 +35,7 @@ func checkTarget(m *stress.Method, raw string) (string, error) {
 		_ = n
 		resp.Body.Close()
 		tr.CloseIdleConnections()
-		return fmt.Sprintf("HTTP %d, %d мс", resp.StatusCode, time.Since(start).Milliseconds()), nil
+		return fmt.Sprintf(T("HTTP %d, %d мс", "HTTP %d, %d ms"), resp.StatusCode, time.Since(start).Milliseconds()), nil
 
 	case "MC":
 		start := time.Now()
@@ -47,7 +47,8 @@ func checkTarget(m *stress.Method, raw string) (string, error) {
 		if r := []rune(motd); len(r) > 40 {
 			motd = string(r[:39]) + "…"
 		}
-		base := fmt.Sprintf("%s (proto %d), онлайн %d/%d, %d мс — %s",
+		base := fmt.Sprintf(T("%s (proto %d), онлайн %d/%d, %d мс — %s",
+			"%s (proto %d), online %d/%d, %d ms — %s"),
 			st.VersionName, st.VersionProto, st.PlayersOnline, st.PlayersMax,
 			time.Since(start).Milliseconds(), motd)
 
@@ -78,7 +79,7 @@ func checkTarget(m *stress.Method, raw string) (string, error) {
 				return "", err
 			}
 			conn.Close()
-			return "UDP-адрес принимается", nil
+			return T("UDP-адрес принимается", "UDP address accepts"), nil
 		}
 		start := time.Now()
 		conn, err := net.DialTimeout("tcp", t.HostPort(), 5*time.Second)
@@ -86,6 +87,6 @@ func checkTarget(m *stress.Method, raw string) (string, error) {
 			return "", err
 		}
 		conn.Close()
-		return fmt.Sprintf("TCP-порт открыт, %d мс", time.Since(start).Milliseconds()), nil
+		return fmt.Sprintf(T("TCP-порт открыт, %d мс", "TCP port open, %d ms"), time.Since(start).Milliseconds()), nil
 	}
 }

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"stressforge/internal/i18n"
 )
 
 // userAgents — набор для маскировки запросов.
@@ -39,14 +41,24 @@ func randPath() string {
 }
 
 // dialTLS — соединение с TLS (без проверки сертификата: тест своих серверов).
+// Контекст соблюдается: dial и handshake прерываются вместе с тестом.
 func dialTLS(ctx context.Context, host string, port int) (net.Conn, error) {
 	d := &net.Dialer{Timeout: 10 * time.Second}
 	addr := net.JoinHostPort(host, strconv.Itoa(port))
-	return tls.DialWithDialer(d, "tcp", addr, &tls.Config{
+	raw, err := d.DialContext(ctx, "tcp", addr)
+	if err != nil {
+		return nil, err
+	}
+	tc := tls.Client(raw, &tls.Config{
 		InsecureSkipVerify: true,
 		ServerName:         host,
 		MinVersion:         tls.VersionTLS10,
 	})
+	if err := tc.HandshakeContext(ctx); err != nil {
+		raw.Close()
+		return nil, err
+	}
+	return tc, nil
 }
 
 // dialTCP обычное TCP-соединение.
@@ -109,7 +121,7 @@ func httpFlood(ctx context.Context, t Target, p Params, s *Stats, cfg httpFloodC
 					return
 				}
 				s.Requests.Add(1)
-				if err := oneHTTP(client, t, cfg, s); err != nil {
+				if err := oneHTTP(ctx, client, t, cfg, s); err != nil {
 					s.RecordErr(err)
 					if !backoffSleep(ctx, &fails) {
 						return
@@ -123,7 +135,7 @@ func httpFlood(ctx context.Context, t Target, p Params, s *Stats, cfg httpFloodC
 	wg.Wait()
 }
 
-func oneHTTP(client *http.Client, t Target, cfg httpFloodCfg, s *Stats) error {
+func oneHTTP(ctx context.Context, client *http.Client, t Target, cfg httpFloodCfg, s *Stats) error {
 	path := t.Path
 	if cfg.RandPath {
 		path = randPath()
@@ -132,7 +144,7 @@ func oneHTTP(client *http.Client, t Target, cfg httpFloodCfg, s *Stats) error {
 	if cfg.Body != nil {
 		body = strings.NewReader(string(cfg.Body()))
 	}
-	req, err := http.NewRequest(cfg.Method, t.Scheme+"://"+t.HostPort()+path, body)
+	req, err := http.NewRequestWithContext(ctx, cfg.Method, t.Scheme+"://"+t.HostPort()+path, body)
 	if err != nil {
 		return err
 	}
@@ -166,17 +178,22 @@ func HttpPing(ctx context.Context, t Target, p Params, s *Stats) {
 	defer tr.CloseIdleConnections()
 	start := time.Now()
 	s.Requests.Add(1)
-	resp, err := client.Get(t.URL())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.URL(), nil)
 	if err != nil {
 		s.RecordErr(err)
-		s.SetNote("нет ответа")
+		return
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		s.RecordErr(err)
+		s.SetNote(i18n.T("нет ответа", "no response"))
 		return
 	}
 	n, _ := io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<20))
 	s.Bytes.Add(n)
 	resp.Body.Close()
 	lat := time.Since(start).Milliseconds()
-	s.SetNote(fmt.Sprintf("%d мс, HTTP %d", lat, resp.StatusCode))
+	s.SetNote(fmt.Sprintf(i18n.T("%d мс, HTTP %d", "%d ms, HTTP %d"), lat, resp.StatusCode))
 }
 
 // HttpGet — GET-поток. При RPS=0 («Максимум») — без keep-alive:

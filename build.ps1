@@ -38,8 +38,10 @@ try {
     New-Item -ItemType Directory -Force -Path $bin | Out-Null
     Copy-Item "$root\dist\hub.exe" "$bin\uf0rs.stres.exe" -Force
     $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    if ($null -eq $userPath) { $userPath = "" } # свежий профиль: PATH ещё не существует
     if ($userPath -notlike "*$bin*") {
-        [Environment]::SetEnvironmentVariable("Path", ($userPath.TrimEnd(";") + ";" + $bin), "User")
+        $newPath = ($userPath.TrimEnd(";") + ";" + $bin).TrimStart(";")
+        [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
         Write-Host "  PATH пользователя дополнен: $bin" -ForegroundColor DarkGray
     }
 

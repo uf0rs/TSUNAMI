@@ -78,7 +78,9 @@ func ParseWeb(raw string) (Target, error) {
 	if path == "" {
 		path = "/"
 	}
-	path += u.RawQuery
+	if u.RawQuery != "" { // иначе query терялся: /search?q=x → /searchq=x → 404
+		path += "?" + u.RawQuery
+	}
 	return Target{Raw: raw, Kind: KindWeb, Scheme: u.Scheme, Host: host, Port: port, Path: path}, nil
 }
 

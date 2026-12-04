@@ -17,22 +17,24 @@ import (
 	"strings"
 	"sync/atomic"
 	"syscall"
+	"time"
 	"unicode/utf8"
 )
 
 // ---------- включение/выключение ----------
 
 var (
-	tuiMouse       bool
+	tuiMouse       atomic.Bool
 	inputIsConsole bool        // ввод — настоящая консоль (тогда работают мышь и ESC[6n)
 	monitoring     atomic.Bool // идёт ли мониторинг (Ctrl+C там = выход из мониторинга)
+	pendingEv      []tuiEvent  // события, накопленные во время запроса позиции курсора
 )
 
 // tuiInit включает сырой VT-ввод и mouse-tracking (hover + клики).
 func tuiInit() {
 	if enableTUIInput() {
 		inputIsConsole = true
-		tuiMouse = true
+		tuiMouse.Store(true)
 		fmt.Print("\x1b[?1003h\x1b[?1006h") // движение + SGR-кодировка
 	}
 	// Ctrl+C вне мониторинга — восстановить консоль и выйти
@@ -50,10 +52,10 @@ func tuiInit() {
 }
 
 // tuiClose выключает mouse-tracking и возвращает режим консоли.
+// Атомарно: вызывается и из сигнальной горутины, и из главной (defer/EOF).
 func tuiClose() {
-	if tuiMouse {
+	if tuiMouse.Swap(false) {
 		fmt.Print("\x1b[?1003l\x1b[?1006l")
-		tuiMouse = false
 	}
 	disableTUIInput()
 }
@@ -86,7 +88,13 @@ func fillInput() error {
 func feedInput(b []byte) { inData = append(inData, b...) }
 
 // readEvent читает одно событие ввода (блокирующе).
+// Сначала отдаёт события, накопленные во время запроса позиции курсора.
 func readEvent() (tuiEvent, error) {
+	if len(pendingEv) > 0 {
+		ev := pendingEv[0]
+		pendingEv = pendingEv[1:]
+		return ev, nil
+	}
 	for {
 		if len(inData) == 0 {
 			if err := fillInput(); err != nil {
@@ -522,10 +530,15 @@ func waitInput(prompt string) string {
 
 // cursorRow возвращает номер строки курсора через ESC[6n
 // или -1, если ввод не консоль (пайп/файл — терминал не ответит).
+// События, пришедшие во время ожидания ответа, не выбрасываются —
+// они уходят в pendingEv и будут прочитаны следующим readEvent.
 func cursorRow() int {
 	if !inputIsConsole {
 		return -1
 	}
+	// если поддерживается дедлайн stdin — не виснем на молчащем терминале
+	_ = os.Stdin.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	defer os.Stdin.SetReadDeadline(time.Time{})
 	fmt.Print("\x1b[6n")
 	for {
 		ev, err := readEvent()
@@ -535,8 +548,21 @@ func cursorRow() int {
 		if ev.kind == "pos" {
 			return ev.pos
 		}
-		// прочие события во время запроса просто пропускаем
+		pendingEv = append(pendingEv, ev) // не теряем ввод, набранный во время запроса
 	}
+}
+
+// dropConfirmHots убирает из списка хотспоты «да/нет»: draw() в confirmBtn
+// вызывается на каждое переключение подсветки и иначе дублирует их,
+// а после выхода из confirm старые кнопки кликались бы по координатам.
+func dropConfirmHots() {
+	out := hots[:0]
+	for _, hs := range hots {
+		if hs.id != "yes" && hs.id != "no" {
+			out = append(out, hs)
+		}
+	}
+	hots = out
 }
 
 // confirm — «да/нет» с кликабельными кнопками (совместимо со старым API:
@@ -548,6 +574,7 @@ func confirm(prompt string) bool {
 // confirmBtn рисует приглашение и кнопки [ Да ] [ Нет ] отдельным блоком
 // (не трогает содержимое экрана), с подсветкой при наведении.
 func confirmBtn(prompt string, def bool) bool {
+	defer dropConfirmHots() // после выхода кнопки не должны остаться кликабельными
 	fmt.Println(prompt)
 	btnRow := cursorRow() // -1 в пайпе/файле — терминал не отвечает на ESC[6n
 	if btnRow > 0 {
@@ -571,6 +598,7 @@ func confirmBtn(prompt string, def bool) bool {
 		fmt.Println(line)
 		if btnRow > 0 {
 			// хотспоты: кликабельны только в консоли (там есть мышь)
+			dropConfirmHots() // без дублей на каждой перерисовке подсветки
 			yesX1, yesX2 := len(prefix)+1, len(prefix)+utf8.RuneCountInString("[ Да ]")
 			noX1 := yesX2 + 3
 			noX2 := noX1 + utf8.RuneCountInString("[ Нет ]") - 1

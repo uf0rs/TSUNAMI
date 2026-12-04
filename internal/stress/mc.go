@@ -318,6 +318,10 @@ func McPing(host string, port int, timeout time.Duration) (*MCStatus, error) {
 	if err != nil {
 		return nil, err
 	}
+	// битый/враждебный ответ: длина JSON из пакета больше тела — не паникуем
+	if jsonLen < 0 || int(jsonLen) > len(data)-n {
+		return nil, fmt.Errorf("битый status JSON: длина %d > %d", jsonLen, len(data)-n)
+	}
 	js := string(data[n : n+int(jsonLen)])
 	var wire mcStatusWire
 	if err := json.Unmarshal([]byte(js), &wire); err != nil {
@@ -485,7 +489,8 @@ func McStatusSpam(ctx context.Context, t Target, p Params, s *Stats) {
 					}
 				} else {
 					resetBackoff(&fails)
-					s.SetNote(fmt.Sprintf("онлайн %d/%d, %s", st.PlayersOnline, st.PlayersMax, st.VersionName))
+					s.SetNote(fmt.Sprintf(i18n.T("онлайн %d/%d, %s", "online %d/%d, %s"),
+						st.PlayersOnline, st.PlayersMax, st.VersionName))
 				}
 			}
 		}()

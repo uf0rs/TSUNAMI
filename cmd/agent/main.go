@@ -218,10 +218,14 @@ func newJobManager() *jobManager { return &jobManager{jobs: map[string]*job{}} }
 func (jm *jobManager) start(run *protocol.RunJob) {
 	m := stress.ByID(run.Method)
 	if m == nil {
+		jm.fail(run, T("метод не поддерживается этой версией агента",
+			"method not supported by this agent version"))
 		return
 	}
 	target, err := stress.TargetForMethod(m, run.Target)
 	if err != nil {
+		jm.fail(run, T("цель не подходит для этого метода: ",
+			"target does not fit this method: ")+err.Error())
 		return
 	}
 	jm.mu.Lock()
@@ -279,13 +283,30 @@ func (jm *jobManager) stop(jobID string) {
 	defer jm.mu.Unlock()
 	if jobID == "" {
 		for _, j := range jm.jobs {
-			j.cancel()
+			if j.cancel != nil {
+				j.cancel()
+			}
 		}
 		return
 	}
-	if j, ok := jm.jobs[jobID]; ok {
+	if j, ok := jm.jobs[jobID]; ok && j.cancel != nil {
 		j.cancel()
 	}
+}
+
+// fail регистрирует уже завершённое задание с причиной отказа: хаб увидит
+// Done=true и не будет вечно ждать JobID (мониторинг не зависнет).
+func (jm *jobManager) fail(run *protocol.RunJob, note string) {
+	j := &job{run: run, stats: stress.NewStats(), cancel: func() {}}
+	j.stats.SetNote(note)
+	j.mu.Lock()
+	j.done = true
+	j.mu.Unlock()
+	jm.mu.Lock()
+	jm.jobs[run.JobID] = j
+	jm.mu.Unlock()
+	alog(T("задание не запущено: %s → %s (%s)",
+		"job not started: %s → %s (%s)"), run.Method, run.Target, note)
 }
 
 func (jm *jobManager) statuses() []protocol.JobStatus {
@@ -435,6 +456,9 @@ func session(addr, id string) (string, error) {
 		}
 	}()
 
+	// обрыв связи/выход: гасим задания — иначе после переподключения
+	// старое продолжило бы крутиться параллельно с новым (двойная нагрузка)
+	jm.stop("")
 	close(done)
 	if readErr == errKicked {
 		return "kick", nil

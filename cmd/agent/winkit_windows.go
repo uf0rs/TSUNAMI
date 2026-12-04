@@ -82,11 +82,21 @@ func installAndHandoff(orig string) error {
 			return fmt.Errorf("читаю оригинал: %w", err)
 		}
 		if err := os.WriteFile(dst, data, 0o755); err != nil {
-			// файл занят — установка уже есть (копия, возможно, запущена)
-			if _, statErr := os.Stat(dst); statErr == nil {
+			// файл заблокирован запущенной копией — она уже работает, используем её
+			// (32 = ERROR_SHARING_VIOLATION: в syscall поимённой константы нет)
+			if pe, ok := err.(*os.PathError); ok && pe.Err == syscall.Errno(32) {
 				alogS(T("установленная копия уже есть — используем её",
 					"installed copy already exists — reusing it"))
 				return nil
+			}
+			// не «занят», а ACL/антивирус: не считаем установку успешной молча —
+			// пробуем хотя бы запустить существующую копию, иначе ошибка
+			if _, statErr := os.Stat(dst); statErr == nil {
+				if cmd := exec.Command(dst, "--installed", orig); cmd.Start() == nil {
+					alogS(T("копия не обновилась — запущена существующая",
+						"copy was not updated — existing one launched"))
+					return nil
+				}
 			}
 			return fmt.Errorf("пишу копию: %w", err)
 		}

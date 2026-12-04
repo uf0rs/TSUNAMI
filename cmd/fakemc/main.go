@@ -75,8 +75,9 @@ func parseString(b []byte) (string, int, error) {
 	if err != nil {
 		return "", 0, err
 	}
-	if int(n) > len(b)-m {
-		return "", 0, fmt.Errorf("short string")
+	// n < 0 — 5-байтовый varint с мусором: срез m:m+n упал бы
+	if n < 0 || int(n) > len(b)-m {
+		return "", 0, fmt.Errorf("bad string length")
 	}
 	return string(b[m : m+int(n)]), m + int(n), nil
 }

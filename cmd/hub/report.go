@@ -25,10 +25,10 @@ func (run *TestRun) ensureReport(h *Hub, snap testSnapshot, status string) strin
 
 	who := make([]string, 0, 2)
 	if len(run.AgentIDs) > 0 {
-		who = append(who, fmt.Sprintf("%d ПК(ов)", len(run.AgentIDs)))
+		who = append(who, fmt.Sprintf(T("%d ПК(ов)", "%d PC(s)"), len(run.AgentIDs)))
 	}
 	if run.Local {
-		who = append(who, "локально")
+		who = append(who, T("локально", "locally"))
 	}
 	whoStr := strings.Join(who, " + ")
 	if whoStr == "" {
@@ -37,7 +37,8 @@ func (run *TestRun) ensureReport(h *Hub, snap testSnapshot, status string) strin
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n", T("TSUNAMI — отчёт о стресс-тесте", "TSUNAMI — stress test report"))
-	fmt.Fprintf(&b, "Создатель: @uf0rs | Telegram: @HSIIHprime | https://uf0rs.studio/ | github.com/uf0rs\n")
+	fmt.Fprintf(&b, "%s\n", T("Создатель: @uf0rs | Telegram: @HSIIHprime | https://uf0rs.studio/ | github.com/uf0rs",
+		"Author: @uf0rs | Telegram: @HSIIHprime | https://uf0rs.studio/ | github.com/uf0rs"))
 	fmt.Fprintf(&b, "%s\n", strings.Repeat("=", 62))
 	fmt.Fprintf(&b, "%s %s\n", T("Дата:     ", "Date:     "), run.Started.Format("2006-01-02 15:04:05"))
 	fmt.Fprintf(&b, "%s %s (%s) %s\n", T("Метод:    ", "Method:   "), run.Method.NameL(), run.Method.ID, stars(run.Method.Power))

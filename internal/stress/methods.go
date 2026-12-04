@@ -261,7 +261,7 @@ var Methods = []*Method{
 			st, err := McPing(t.Host, t.Port, 10*time.Second)
 			if err != nil {
 				s.RecordErr(err)
-				s.SetNote("нет ответа")
+				s.SetNote(i18n.T("нет ответа", "no response"))
 				return
 			}
 			s.Requests.Add(1)

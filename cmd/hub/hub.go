@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"os"
@@ -24,8 +25,9 @@ type Hub struct {
 	test         *TestRun      // активный тест (один за раз)
 	last         *lastSpec     // последний тест — для быстрого повтора
 	logf         *log.Logger
-	needFirewall bool   // требуется правило входящих для агентов
-	lastMsg      string // последнее сообщение (показывается в шапке)
+	logFile      *os.File // дескриптор лога (закрывается при выходе)
+	needFirewall bool     // требуется правило входящих для агентов
+	lastMsg      string   // последнее сообщение (показывается в шапке)
 }
 
 // setMsg — сообщение в шапке (результат действия); "" — очистить.
@@ -40,6 +42,7 @@ type lastSpec struct {
 	Method string
 	Target string
 	Params stress.Params
+	Local  bool // участвовал ли этот ПК в прошлом тесте
 }
 
 // Agent — подключённый ПК.
@@ -49,6 +52,7 @@ type Agent struct {
 	ConnectedAt time.Time
 	LastSeen    time.Time
 	pc          *protocol.Conn
+	conn        net.Conn // сырое соединение (закрыть при замене агента)
 	mu          sync.Mutex
 	jobs        []protocol.JobStatus
 }
@@ -77,14 +81,29 @@ type TestRun struct {
 }
 
 func NewHub(port int) *Hub {
-	logFile, _ := os.OpenFile(filepath.Join(exeDir(), "stressforge-hub.log"),
+	logFile, err := os.OpenFile(filepath.Join(exeDir(), "stressforge-hub.log"),
 		os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	// при ошибке открытия лог пишем в «чёрную дыру», а не в nil-файл
+	writer := io.Writer(logFile)
+	if err != nil || logFile == nil {
+		writer = io.Discard
+		logFile = nil
+	}
 	h := &Hub{
-		port:   port,
-		agents: map[string]*Agent{},
-		logf:   log.New(logFile, "", log.Ltime),
+		port:    port,
+		agents:  map[string]*Agent{},
+		logFile: logFile,
+		logf:    log.New(writer, "", log.Ltime),
 	}
 	return h
+}
+
+// CloseLog закрывает файл лога (вызывается при выходе).
+func (h *Hub) CloseLog() {
+	if h.logFile != nil {
+		h.logFile.Close()
+		h.logFile = nil
+	}
 }
 
 func exeDir() string {
@@ -128,6 +147,7 @@ func (h *Hub) handleConn(c net.Conn) {
 		ConnectedAt: time.Now(),
 		LastSeen:    time.Now(),
 		pc:          pc,
+		conn:        c,
 	}
 
 	h.mu.Lock()
@@ -139,7 +159,12 @@ func (h *Hub) handleConn(c net.Conn) {
 	h.mu.Unlock()
 	if existed && old != nil && old.pc != nil {
 		old.pc.Send(&protocol.Envelope{Type: protocol.MsgKick,
-			Kick: &protocol.Kick{Reason: "ПК переподключился к хабу"}})
+			Kick: &protocol.Kick{Reason: T("ПК переподключился к хабу",
+				"PC reconnected to the hub")}})
+		// закрываем старый сокет — иначе он висит у мёртвого агента до TCP-таймаута
+		if old.conn != nil {
+			old.conn.Close()
+		}
 	}
 	ip := remote
 	if host, _, e := net.SplitHostPort(remote); e == nil {
@@ -154,7 +179,9 @@ func (h *Hub) handleConn(c net.Conn) {
 		if err != nil {
 			break
 		}
-		a.LastSeen = time.Now()
+		a.mu.Lock()
+		a.LastSeen = time.Now() // под блокировкой: читатели берут a.mu
+		a.mu.Unlock()
 		switch env.Type {
 		case protocol.MsgStatus:
 			if env.Status != nil {
@@ -316,7 +343,7 @@ func (h *Hub) startTest(m *stress.Method, targetRaw string, p stress.Params, age
 
 	h.mu.Lock()
 	h.test = run
-	h.last = &lastSpec{Method: m.ID, Target: targetRaw, Params: p}
+	h.last = &lastSpec{Method: m.ID, Target: targetRaw, Params: p, Local: local}
 	h.mu.Unlock()
 	h.logf.Printf("Тест запущен: %s → %s (ПК: %d, локально: %v, %d сек)",
 		m.ID, targetRaw, len(agentIDs), local, p.Seconds)

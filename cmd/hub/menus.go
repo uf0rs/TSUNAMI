@@ -41,7 +41,7 @@ func (h *Hub) printHeader() {
 	wprintln(fmt.Sprintf("  :%d · %s: %s · %s: %s/%d · %s: %d",
 		h.port,
 		T("IP для агентов", "agents IP"), c(CGreen, h.lanIP()),
-		T("ПК", "PCs"), c(CGreen, fmt.Sprintf("%d online", len(online))), total,
+		T("ПК", "PCs"), c(CGreen, fmt.Sprintf(T("%d онлайн", "%d online"), len(online))), total,
 		T("Цели", "Targets"), tgts))
 
 	switch {
@@ -568,7 +568,14 @@ func (h *Hub) menuStart() {
 				for _, na := range agents {
 					ids = append(ids, na.ID)
 				}
-				h.launch(lm, last.Target, last.Params, ids, true)
+				// повторяем ровно тот же набор ПК, что и прошлый раз
+				// (если локально не участвовал — не навязываем этот ПК)
+				if !last.Local && len(ids) == 0 {
+					h.setMsg(c(CYellow, T("Прошлый тест был только на других ПК, а сейчас они оффлайн.",
+						"Last test ran on other PCs only, and they are offline now.")))
+					return
+				}
+				h.launch(lm, last.Target, last.Params, ids, last.Local)
 				return
 			}
 		}
@@ -1344,7 +1351,7 @@ func printAbout() {
 	wprintln("  " + c(CBold, T("Telegram канал:  ", "Telegram:        ")) + c(CGreen, "@HSIIHprime"))
 	wprintln("  " + c(CBold, T("Сайт:            ", "Website:         ")) + c(CCyan, "https://uf0rs.studio/"))
 	wprintln("  " + c(CBold, "GitHub:          ") + c(CCyan, "https://github.com/uf0rs"))
-	wprintln("  " + c(CBold, T("Язык:            ", "Language:        ")) + c(CGreen, strings.ToUpper(i18n.Cur)+T("  (смена в [8])", "  (change in [8])")))
+	wprintln("  " + c(CBold, T("Язык:            ", "Language:        ")) + c(CGreen, strings.ToUpper(i18n.Cur())+T("  (смена в [8])", "  (change in [8])")))
 	wprintln("")
 	wprintln(c(CGray, "  "+T("Используйте только для тестирования собственных систем",
 		"Use only for testing your own systems")))
@@ -1387,18 +1394,18 @@ func fmtDur(d time.Duration) string {
 func roundDur(d time.Duration) string {
 	d = d.Round(time.Second)
 	if d >= time.Minute {
-		return fmt.Sprintf("%d мин", int(d.Minutes()))
+		return fmt.Sprintf(T("%d мин", "%d min"), int(d.Minutes()))
 	}
-	return fmt.Sprintf("%d с", int(d.Seconds()))
+	return fmt.Sprintf(T("%d с", "%d s"), int(d.Seconds()))
 }
 
 func fmtSize(n int64) string {
 	switch {
 	case n >= 1<<20:
-		return fmt.Sprintf("%.1f МБ", float64(n)/(1<<20))
+		return fmt.Sprintf(T("%.1f МБ", "%.1f MB"), float64(n)/(1<<20))
 	case n >= 1<<10:
-		return fmt.Sprintf("%.1f КБ", float64(n)/(1<<10))
+		return fmt.Sprintf(T("%.1f КБ", "%.1f KB"), float64(n)/(1<<10))
 	default:
-		return fmt.Sprintf("%d Б", n)
+		return fmt.Sprintf(T("%d Б", "%d B"), n)
 	}
 }
