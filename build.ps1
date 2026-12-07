@@ -2,8 +2,9 @@
 #  StressForge — сборка
 #  1) agent-template.exe  — агент БЕЗ окна консоли (фон)
 #  2) dist\hub.exe        — главный софт (агент вшит внутрь)
-#  3) тест-серверы fakemc / fakeweb
-#  4) команда uf0rs.stres — запуск хаба из любого терминала
+#  3) dist\tsunami-free.exe — бесплатная урезанная версия (FREE)
+#  4) тест-серверы fakemc / fakeweb / mcprobe
+#  5) команда uf0rs.stres — запуск хаба из любого терминала
 #  Запуск:  powershell -ExecutionPolicy Bypass -File build.ps1
 # ============================================================
 $ErrorActionPreference = "Stop"
@@ -16,16 +17,20 @@ $env:CGO_ENABLED = "0"
 
 Push-Location $root
 try {
-    Write-Host "[1/4] Сборка агента (фон, без окна)..." -ForegroundColor Cyan
+    Write-Host "[1/5] Сборка агента (фон, без окна)..." -ForegroundColor Cyan
     & $go build -trimpath -ldflags "-s -w -H=windowsgui" -o "$root\cmd\hub\agent-template.exe" ./cmd/agent
     if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки агента" }
 
-    Write-Host "[2/4] Сборка хаба (агент вшит внутрь)..." -ForegroundColor Cyan
+    Write-Host "[2/5] Сборка хаба (агент вшит внутрь)..." -ForegroundColor Cyan
     New-Item -ItemType Directory -Force -Path "$root\dist" | Out-Null
     & $go build -trimpath -ldflags "-s -w" -o "$root\dist\hub.exe" ./cmd/hub
     if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки хаба" }
 
-    Write-Host "[3/4] Тест-серверы fakemc, fakeweb, mcprobe..." -ForegroundColor Cyan
+    Write-Host "[3/5] Бесплатная версия (FREE)..." -ForegroundColor Cyan
+    & $go build -trimpath -ldflags "-s -w -X main.edition=free" -o "$root\dist\tsunami-free.exe" ./cmd/hub
+    if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки FREE-версии" }
+
+    Write-Host "[4/5] Тест-серверы fakemc, fakeweb, mcprobe..." -ForegroundColor Cyan
     & $go build -trimpath -ldflags "-s -w" -o "$root\dist\fakemc.exe" ./cmd/fakemc
     if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки fakemc" }
     & $go build -trimpath -ldflags "-s -w" -o "$root\dist\fakeweb.exe" ./cmd/fakeweb
@@ -33,7 +38,7 @@ try {
     & $go build -trimpath -ldflags "-s -w" -o "$root\dist\mcprobe.exe" ./cmd/mcprobe
     if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки mcprobe" }
 
-    Write-Host "[4/4] Установка команды uf0rs.stres..." -ForegroundColor Cyan
+    Write-Host "[5/5] Установка команды uf0rs.stres..." -ForegroundColor Cyan
     $bin = "$env:LOCALAPPDATA\uf0rs\bin"
     New-Item -ItemType Directory -Force -Path $bin | Out-Null
     Copy-Item "$root\dist\hub.exe" "$bin\uf0rs.stres.exe" -Force

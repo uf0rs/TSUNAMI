@@ -283,6 +283,20 @@ func (h *Hub) deleteAgent(id string) bool {
 
 // startTest запускает тест на локальном ПК и/или на агентах.
 func (h *Hub) startTest(m *stress.Method, targetRaw string, p stress.Params, agentIDs []string, local bool) error {
+	// FREE-редакция: закрытые методы, жёсткие лимиты и только этот ПК —
+	// применяется здесь, поэтому обойти ограничения через повтор/мастер нельзя
+	if methodLocked(m) {
+		return fmt.Errorf("%s", freeUpsell())
+	}
+	if isFree() {
+		var capped []string
+		p, capped = freeClamp(m, p)
+		if len(capped) > 0 {
+			h.logf.Printf("FREE лимиты применены: %s", joinNotes(capped))
+		}
+		agentIDs = nil // ПК-кластер — только в полной версии
+		local = true
+	}
 	target, err := stress.TargetForMethod(m, targetRaw)
 	if err != nil {
 		return err

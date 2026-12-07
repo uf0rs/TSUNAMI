@@ -26,5 +26,19 @@ function Make-Zip($lang, $readme) {
 
 Make-Zip 'ru' 'README.ru.md'
 Make-Zip 'en' 'README.md'
+
+# FREE-версия: урезанный exe, оба README, без файла lang — первый запуск
+# предлагает выбор языка, и каждый запуск открывает канал @uf0rs
+Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory $stage | Out-Null
+Copy-Item "$root\dist\tsunami-free.exe" "$stage\uf0rs.stres.exe"
+Copy-Item "$root\LICENSE" "$stage\LICENSE"
+Copy-Item "$root\README.md" "$stage\README.md"
+Copy-Item "$root\README.ru.md" "$stage\README.ru.md"
+$zipFree = "$root\dist\TSUNAMI-free-win64.zip"
+Remove-Item $zipFree -Force -ErrorAction SilentlyContinue
+Compress-Archive -Path "$stage\*" -DestinationPath $zipFree -Force
+Write-Host ("{0}: {1:N1} MB" -f $zipFree, ((Get-Item $zipFree).Length / 1MB))
+
 Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
 Write-Host "RELEASE ASSETS READY"

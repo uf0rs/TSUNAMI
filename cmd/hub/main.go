@@ -39,7 +39,9 @@ func main() {
 
 	ensureLangChoice() // первый запуск: выбор языка прямо в терминале
 
-	if !ensureAgreement() {
+	agreed := ensureAgreement()
+	openChannelIfFree() // FREE: Telegram-канал автора при каждом запуске
+	if !agreed {
 		return
 	}
 

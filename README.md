@@ -29,6 +29,20 @@ The command is installed **automatically on first launch** (copy into `%LOCALAPP
 
 First launch: **language choice** (EN/RU) → user agreement (once).
 
+## Free edition (FREE)
+
+Download **TSUNAMI-free-win64.zip** from [Releases](../../releases) — the cut-down free build:
+
+| Limit | FREE | Full |
+|---|---|---|
+| Methods | power ≤ 3★ only (7 of 20) | all 20 |
+| Threads per PC | ≤ 100 | up to 1000 |
+| Test duration | ≤ 60 sec | unlimited |
+| RPS | ≤ 500 | unlimited |
+| PC cluster (agents) | — | unlimited |
+
+Every FREE launch opens the **author's Telegram channel [@uf0rs](https://t.me/uf0rs)** — full version and updates live there. Limits are enforced in the launch core and cannot be bypassed.
+
 ## Features
 
 - **One-command launch** — `uf0rs.stres` from any terminal on the PC.

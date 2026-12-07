@@ -37,6 +37,9 @@ func (h *Hub) printHeader() {
 		wprintln(c(CBlue, " ║") + " " + c(CBold, pad(line, w)) + " " + c(CBlue, "║"))
 	}
 	wprintln(c(CBlue, " ╚"+strings.Repeat("═", w+2)+"╝"))
+	if isFree() {
+		wprintln(c(CYellow, "  "+freeBanner()))
+	}
 
 	wprintln(fmt.Sprintf("  :%d · %s: %s · %s: %s/%d · %s: %d",
 		h.port,
@@ -98,6 +101,9 @@ func (h *Hub) menuAgents() {
 		showScreen(func() {
 			wprintln("")
 			wprintln(c(CBold, " ══ "+T("ПК (агенты) — клик по ПК = удаление", "PCs (agents) — click a PC to remove")+" ══"))
+			if isFree() {
+				wprintln(c(CGray, "  "+freeUpsell()))
+			}
 			if msg != "" {
 				wprintln("  " + msg)
 			}
@@ -361,11 +367,11 @@ func (w *wiz) draw() {
 		wprintln(c(CBold, "  "+T("Шаг 2. Метод (описание каждого — [7]):", "Step 2. Method (details of each — [7]):")))
 		for i := 0; i < len(stress.Methods); i += 2 {
 			idL := strconv.Itoa(i + 1)
-			left := fmt.Sprintf("%2d) %s", i+1, trunc(stress.Methods[i].NameL(), 34))
+			left := fmt.Sprintf("%2d) %s", i+1, gridMethodName(stress.Methods[i]))
 			idR := strconv.Itoa(i + 2)
 			right := ""
 			if i+1 < len(stress.Methods) {
-				right = fmt.Sprintf("%2d) %s", i+2, trunc(stress.Methods[i+1].NameL(), 34))
+				right = fmt.Sprintf("%2d) %s", i+2, gridMethodName(stress.Methods[i+1]))
 			}
 			padN := 38 - utf8.RuneCountInString(left)
 			if padN < 0 {
@@ -648,6 +654,10 @@ func (h *Hub) menuStart() {
 					continue
 				}
 				m := stress.Methods[i-1]
+				if methodLocked(m) {
+					w.err = freeUpsell()
+					continue
+				}
 				if _, err := stress.TargetForMethod(m, w.target); err != nil {
 					w.err = T("Цель не подходит для этого метода: ", "Target does not fit this method: ") + err.Error()
 					continue
@@ -748,14 +758,17 @@ func (h *Hub) menuStart() {
 			if secDef <= 0 {
 				secDef = w.m.Seconds
 			}
+			secDef = freeCapSilent(secDef, freeSecondsMax)
 			w.seconds = askInt(T("  Длительность, сек", "  Duration, sec"), secDef)
 			if w.seconds == 0 {
 				w.seconds = secDef
 			}
+			w.seconds = freeCap(w.seconds, freeSecondsMax, T("секунд", "seconds"))
 			thrDef := w.threads
 			if !w.paramsDone || thrDef < 0 {
 				thrDef = w.m.Threads
 			}
+			thrDef = freeCapSilent(thrDef, freeThreadsMax)
 			switch w.m.ID {
 			case "mc-join":
 				w.threads = askInt(T("  Сколько ИГРОКОВ («аккаунтов») войдёт с этого ПК",
@@ -767,15 +780,21 @@ func (h *Hub) menuStart() {
 				w.threads = askInt(T("  Потоков соединений на ПК (0 = авто)",
 					"  Connections per PC (0 = auto)"), thrDef)
 			}
+			w.threads = freeCap(w.threads, freeThreadsMax, T("потоков", "threads"))
 			switch {
 			case w.m.RPS < 0:
 				w.rps = -1
 				fmt.Println(c(CGray, "  "+T("RPS не применяется для этого метода.",
 					"RPS does not apply to this method.")))
 			case w.paramsDone && w.rps >= 0:
-				w.rps = askInt(T("  RPS на ПК (0 = без лимита)", "  RPS per PC (0 = unlimited)"), w.rps)
+				w.rps = askInt(T("  RPS на ПК (0 = без лимита)", "  RPS per PC (0 = unlimited)"), freeCapSilent(w.rps, freeRPSMax))
 			default:
-				w.rps = askInt(T("  RPS на ПК (0 = без лимита)", "  RPS per PC (0 = unlimited)"), w.m.RPS)
+				w.rps = askInt(T("  RPS на ПК (0 = без лимита)", "  RPS per PC (0 = unlimited)"), freeCapSilent(w.m.RPS, freeRPSMax))
+			}
+			w.rps = freeCap(w.rps, freeRPSMax, "RPS")
+			if isFree() && w.rps == 0 { // «без лимита» в FREE не бывает
+				w.rps = freeRPSMax
+				fmt.Println(freeNote("RPS без лимита"))
 			}
 			w.extra = map[string]string{}
 			if w.proto > 0 {
@@ -795,6 +814,14 @@ func (h *Hub) menuStart() {
 
 		// ===== шаг 4: куда (+ «назад» к параметрам) =====
 		case 4:
+			if isFree() {
+				// FREE: без ПК-кластера — тест всегда только на этом ПК
+				w.where = "2"
+				w.local = true
+				w.agentIDs = nil
+				w.step = 5
+				continue
+			}
 			w.agents = h.onlineAgents()
 			w.where = ""
 			w.agentIDs = nil
@@ -1148,6 +1175,9 @@ func (h *Hub) renderMonitor(run *TestRun, snap testSnapshot, done bool, hist []i
 func (h *Hub) menuGenerate() {
 	fmt.Println()
 	fmt.Println(c(CBold, " ══ "+T("Создание agent.exe", "Create agent.exe")+" ══"))
+	if isFree() {
+		fmt.Println(c(CGray, "  "+freeUpsell()))
+	}
 	defaultAddr := h.lanIP() + ":" + strconv.Itoa(h.port)
 	addr := askDefault("  "+T("Адрес хаба для агента", "Hub address for the agent"), defaultAddr)
 	if strings.TrimSpace(addr) == "" {
@@ -1237,9 +1267,17 @@ func printMethodList() {
 			wprintln("")
 			wprintln(c(CBold, "  "+title))
 		}
+		name := m.NameL()
+		if methodLocked(m) {
+			name = trunc(name, 32) + " 🔒"
+		}
 		whot(strconv.Itoa(i+1), fmt.Sprintf("  %s %s %s  %s",
-			c(CBold, pad(strconv.Itoa(i+1)+".", 4)), pad(m.NameL(), 36), c(CYellow, stars(m.Power)),
-			c(CGray, trunc(m.DescL(), 40))))
+			c(CBold, pad(strconv.Itoa(i+1)+".", 4)), pad(name, 36),
+			c(CYellow, stars(m.Power)), c(CGray, trunc(m.DescL(), 40))))
+	}
+	if hasLockedMethods() {
+		wprintln(c(CGray, "  🔒 "+T("Методы силы 4-5★ — только в полной версии: @uf0rs",
+			"4-5★ power methods — full version only: @uf0rs")))
 	}
 	wprintln("")
 	wprintln(c(CGray, "  "+T("Клик или номер — как метод устроен и что он проверяет.",
@@ -1352,6 +1390,10 @@ func printAbout() {
 	wprintln("  " + c(CBold, T("Сайт:            ", "Website:         ")) + c(CCyan, "https://uf0rs.studio/"))
 	wprintln("  " + c(CBold, "GitHub:          ") + c(CCyan, "https://github.com/uf0rs"))
 	wprintln("  " + c(CBold, T("Язык:            ", "Language:        ")) + c(CGreen, strings.ToUpper(i18n.Cur())+T("  (смена в [8])", "  (change in [8])")))
+	if isFree() {
+		wprintln("  " + c(CYellow, freeBanner()))
+		wprintln("  " + c(CGray, freeUpsell()))
+	}
 	wprintln("")
 	wprintln(c(CGray, "  "+T("Используйте только для тестирования собственных систем",
 		"Use only for testing your own systems")))
