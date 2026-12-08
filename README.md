@@ -1,7 +1,7 @@
 # TSUNAMI — V0.0.1 BETA [EN]
 
 **Stress testing from the terminal:** websites, internet connections, Minecraft servers and any TCP/UDP services.
-20 methods — from the weakest to the strongest, distributed load across connected PCs.
+**Free edition (FREE):** all 20 methods from the start, but with cut-down power (limits in the table below).
 Interface in **English and Russian** — the language is chosen at first launch (switch later in `[8] → [5]`).
 
 Русская версия: см. [README.ru.md](README.ru.md)
@@ -17,7 +17,7 @@ Interface in **English and Russian** — the language is chosen at first launch 
 
 ## Installation (Windows)
 
-1. Download **TSUNAMI-win64.zip** from [Releases](../../releases) (RU or EN build — the software is identical).
+1. Download **TSUNAMI-free-win64.zip** from [Releases](../../releases).
 2. Unpack to any folder.
 3. Open a **new** terminal (CMD/PowerShell) and type:
 
@@ -29,29 +29,28 @@ The command is installed **automatically on first launch** (copy into `%LOCALAPP
 
 First launch: **language choice** (EN/RU) → user agreement (once).
 
-## Free edition (FREE)
+## FREE limits
 
-Download **TSUNAMI-free-win64.zip** from [Releases](../../releases) — the cut-down free build:
+| Limit | FREE |
+|---|---|
+| Methods | **all 20** (including Minecraft Join and Slowloris) |
+| Threads per PC | ≤ 100 |
+| Minecraft Join (“players”) | **≤ 100 players** from this PC |
+| Test duration | ≤ 60 sec |
+| RPS | ≤ 500 |
+| PC cluster (agents) | — (this PC only) |
 
-| Limit | FREE | Full |
-|---|---|---|
-| Methods | power ≤ 3★ only (7 of 20) | all 20 |
-| Threads per PC | ≤ 100 | up to 1000 |
-| Test duration | ≤ 60 sec | unlimited |
-| RPS | ≤ 500 | unlimited |
-| PC cluster (agents) | — | unlimited |
-
-Every FREE launch opens the **author's Telegram channel [@uf0rs](https://t.me/uf0rs)** — full version and updates live there. Limits are enforced in the launch core and cannot be bypassed.
+The version is **powerful but trimmed**: every method is available, but the numbers are capped — the ceiling is built into the launch core and cannot be bypassed. Every FREE launch opens the **author's Telegram channel [@uf0rs](https://t.me/uf0rs)** — the unlimited full version and updates live there.
 
 ## Features
 
 - **One-command launch** — `uf0rs.stres` from any terminal on the PC.
 - **Mouse and keyboard** — hover highlights an item, click = select; arrows ↑/↓ + Enter; a **“← Back” button on every screen**, the wizard can step back at any point. Partial redraws — no flicker.
 - **Two languages** — English and Russian, chosen at first launch + a switch in settings.
-- **Heavy defaults** — up to **1000 threads** per PC: Slowloris ×1000, TCP Connect ×1000, GET/POST ×512 without keep-alive, UDP ×500, Minecraft Login/Join ×1000.
-- **Minecraft DoS/DDoS — any version**: presets 1.8 → 26.3 **plus a custom protocol number** (fits any version). In the wizard you set the number of “players” and the version — that many unique nicknames join the server from each PC, and the “N × PCs = total” total is shown before start. Dropped sessions are replaced with fresh ones. Requires an offline-mode server.
+- **All 20 methods from day one** — from HTTP Ping to Slowloris and Minecraft: in FREE they are powerful but trimmed (threads ≤100, RPS ≤500, test ≤60 sec).
+- **Minecraft DoS/DDoS — any version**: presets 1.8 → 26.3 **plus a custom protocol number** (fits any version). In the wizard you set the number of “players” (up to **100** in FREE) and the version — that many unique nicknames join the server, and the total is shown before start. Dropped sessions are replaced with fresh ones. Requires an offline-mode server.
 - **Living bots**: the accounts don’t just stand on the server — they **run, jump and chat** (protocol 26.3/777; behavior disables itself on older versions). The “server sees N” counter shows the real online count.
-- **Agent on a second PC**: first run shows a single “Install?” window, then everything is silent: copy into `%APPDATA%`, **autostart**, a “ding” sound, **the source file deletes itself** (clean desktop). “Remove PC” in the app = full uninstall (autostart + file).
+- **PC cluster (agents on other PCs)** — in the full version [@uf0rs](https://t.me/uf0rs); FREE runs tests from this PC only.
 - **Sounds**: on agent start, on PC connect and on test finish.
 - **Live speed graph** in monitoring + a **report** after every test (`reports\`), view the last report in `[8] → [4]`.
 - **Target check** before a test (HTTP status/latency, Minecraft version and online, port openness), **repeat last test** in one click — with a target check as well.
@@ -65,17 +64,16 @@ Requires [Go](https://go.dev/dl/).
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-Builds `dist\hub.exe` (agent embedded), `agent.exe`, test servers `fakemc`/`fakeweb`, the `mcprobe` diagnostic tool and **immediately installs the `uf0rs.stres` command** into `%LOCALAPPDATA%\uf0rs\bin` (user PATH, no admin).
+Builds `dist\tsunami-free.exe` (**the FREE release**), `dist\hub.exe` (full version — for development and tests), test servers `fakemc`/`fakeweb`, the `mcprobe` diagnostic tool and **immediately installs the `uf0rs.stres` command** into `%LOCALAPPDATA%\uf0rs\bin` (user PATH, no admin).
 
 ## Usage
 
-1. Open a **new** terminal → `uf0rs.stres` (or `dist\hub.exe`) — language choice and agreement (once each).
-2. **[6] Create agent.exe** → copy it to another PC → run it (no window, just a sound) — the PC appears in `[1]` as `1PC`, `2PC`…
-3. **[7] Methods** — enter a number for a detailed “what it does / how it works / what it checks”.
-4. **[2] Targets** — a site or server.
-5. **[3] Start test** — target → method → (for Minecraft: **server version**) → parameters → PCs → confirm. “Back” from any step.
-6. **[5] Monitoring** — live stats, cause hints, speed graph; a report after the test.
-7. **[8] Settings** — firewall, `uf0rs.stres` command, reports, **language**.
+1. Open a **new** terminal → `uf0rs.stres` — language choice and agreement (once each).
+2. **[7] Methods** — enter a number for a detailed “what it does / how it works / what it checks”.
+3. **[2] Targets** — a site or server.
+4. **[3] Start test** — target → method → (for Minecraft: **server version** and player count) → parameters → confirm. “Back” from any step.
+5. **[5] Monitoring** — live stats, cause hints, speed graph; a report after the test.
+6. **[8] Settings** — firewall, `uf0rs.stres` command, reports, **language**.
 
 ## Test servers (for debugging)
 

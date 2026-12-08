@@ -367,11 +367,11 @@ func (w *wiz) draw() {
 		wprintln(c(CBold, "  "+T("Шаг 2. Метод (описание каждого — [7]):", "Step 2. Method (details of each — [7]):")))
 		for i := 0; i < len(stress.Methods); i += 2 {
 			idL := strconv.Itoa(i + 1)
-			left := fmt.Sprintf("%2d) %s", i+1, gridMethodName(stress.Methods[i]))
+			left := fmt.Sprintf("%2d) %s", i+1, trunc(stress.Methods[i].NameL(), 34))
 			idR := strconv.Itoa(i + 2)
 			right := ""
 			if i+1 < len(stress.Methods) {
-				right = fmt.Sprintf("%2d) %s", i+2, gridMethodName(stress.Methods[i+1]))
+				right = fmt.Sprintf("%2d) %s", i+2, trunc(stress.Methods[i+1].NameL(), 34))
 			}
 			padN := 38 - utf8.RuneCountInString(left)
 			if padN < 0 {
@@ -654,10 +654,6 @@ func (h *Hub) menuStart() {
 					continue
 				}
 				m := stress.Methods[i-1]
-				if methodLocked(m) {
-					w.err = freeUpsell()
-					continue
-				}
 				if _, err := stress.TargetForMethod(m, w.target); err != nil {
 					w.err = T("Цель не подходит для этого метода: ", "Target does not fit this method: ") + err.Error()
 					continue
@@ -1267,17 +1263,9 @@ func printMethodList() {
 			wprintln("")
 			wprintln(c(CBold, "  "+title))
 		}
-		name := m.NameL()
-		if methodLocked(m) {
-			name = trunc(name, 32) + " 🔒"
-		}
 		whot(strconv.Itoa(i+1), fmt.Sprintf("  %s %s %s  %s",
-			c(CBold, pad(strconv.Itoa(i+1)+".", 4)), pad(name, 36),
+			c(CBold, pad(strconv.Itoa(i+1)+".", 4)), pad(m.NameL(), 36),
 			c(CYellow, stars(m.Power)), c(CGray, trunc(m.DescL(), 40))))
-	}
-	if hasLockedMethods() {
-		wprintln(c(CGray, "  🔒 "+T("Методы силы 4-5★ — только в полной версии: @uf0rs",
-			"4-5★ power methods — full version only: @uf0rs")))
 	}
 	wprintln("")
 	wprintln(c(CGray, "  "+T("Клик или номер — как метод устроен и что он проверяет.",
